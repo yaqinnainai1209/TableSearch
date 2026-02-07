@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel表格关键词搜索工具</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+            padding: 40px;
+            margin-bottom: 30px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.2);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.2em;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .upload-section {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .upload-area {
+            flex: 1;
+            min-width: 300px;
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+            color: #667eea;
+        }
+
+        .upload-text {
+            font-size: 1.2em;
+            color: #555;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            font-size: 0.9em;
+            color: #999;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-list {
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .file-list h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8eb 100%);
+            border-radius: 10px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .file-item:hover {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .file-name {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .file-icon {
+            font-size: 24px;
+        }
+
+        .file-name span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .remove-btn {
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .remove-btn:hover {
+            background: #ee5a5a;
+            transform: scale(1.1);
+        }
+
+        .search-section {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .search-input-wrapper {
+            flex: 1;
+            min-width: 300px;
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 18px 25px;
+            padding-left: 55px;
+            font-size: 1.1em;
+            border: 3px solid #e0e0e0;
+            border-radius: 15px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .search-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.2);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 20px;
+            color: #999;
+        }
+
+        .btn {
+            padding: 18px 35px;
+            font-size: 1.1em;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(17, 153, 142, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            padding: 15px 25px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8eb 100%);
+            border-radius: 12px;
+            font-size: 1em;
+            color: #555;
+        }
+
+        .stat-item strong {
+            color: #667eea;
+            font-size: 1.3em;
+        }
+
+        .results-table-wrapper {
+            overflow-x: auto;
+            margin-top: 20px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95em;
+        }
+
+        .results-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 12px;
+            text-align: left;
+            font-weight: 600;
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .results-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e0e0e0;
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .results-table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .results-table tr:hover {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .no-results-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .highlight {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            padding: 2px 5px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+
+        .actions {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .sheet-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .sheet-tab {
+            padding: 8px 16px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            background: white;
+            color: #667eea;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9em;
+        }
+
+        .sheet-tab.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .sheet-tab:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .file-info {
+            padding: 15px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8eb 100%);
+            border-radius: 12px;
+            margin-bottom: 15px;
+            font-size: 0.95em;
+            color: #555;
+        }
+
+        .file-info strong {
+            color: #667eea;
+        }
+
+        @media (max-width: 768px) {
+            .upload-section {
+                flex-direction: column;
+            }
+
+            .search-section {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .stats {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>📊 Excel表格关键词搜索工具</h1>
+            <p class="subtitle">支持批量上传Excel文件，快速提取指定关键词的数据行</p>
+
+            <div class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">点击或拖拽Excel文件到此处</div>
+                    <div class="upload-hint">支持 .xlsx, .xls 格式，最多20个文件</div>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls" multiple>
+                </div>
+
+                <div class="file-list">
+                    <h3>📋 已选择的文件 <span id="fileCount">(0/20)</span></h3>
+                    <div id="fileListContainer">
+                        <p style="color: #999; font-style: italic;">暂无文件</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🔍 关键词搜索</h2>
+            <div class="search-section" style="margin-top: 20px;">
+                <div class="search-input-wrapper">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" class="search-input" id="keywordInput" placeholder="请输入要搜索的关键词...">
+                </div>
+                <button class="btn btn-primary" id="searchBtn">开始搜索</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>正在处理文件，请稍候...</p>
+            </div>
+
+            <div id="results">
+                <div class="no-results">
+                    <div class="no-results-icon">📊</div>
+                    <p style="font-size: 1.2em;">上传Excel文件并输入关键词后，将在这里显示搜索结果</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let uploadedFiles = [];
+        let searchResults = [];
+        let excelDataMap = new Map(); // 存储每个文件的全部数据
+
+        // DOM元素
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileListContainer = document.getElementById('fileListContainer');
+        const fileCount = document.getElementById('fileCount');
+        const keywordInput = document.getElementById('keywordInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+
+        // 点击上传区域触发文件选择
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        // 拖拽上传
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        function handleFiles(files) {
+            const excelFiles = Array.from(files).filter(file =>
+                file.name.endsWith('.xlsx') || file.name.endsWith('.xls')
+            );
+
+            if (uploadedFiles.length + excelFiles.length > 20) {
+                alert('最多只能上传20个文件！');
+                return;
+            }
+
+            excelFiles.forEach(file => {
+                if (!uploadedFiles.some(f => f.name === file.name)) {
+                    uploadedFiles.push(file);
+                }
+            });
+
+            updateFileList();
+        }
+
+        function updateFileList() {
+            fileCount.textContent = `(${uploadedFiles.length}/20)`;
+
+            if (uploadedFiles.length === 0) {
+                fileListContainer.innerHTML = '<p style="color: #999; font-style: italic;">暂无文件</p>';
+                return;
+            }
+
+            fileListContainer.innerHTML = uploadedFiles.map((file, index) => `
+                <div class="file-item">
+                    <div class="file-name">
+                        <span class="file-icon">📄</span>
+                        <span>${file.name}</span>
+                    </div>
+                    <button class="remove-btn" onclick="removeFile(${index})">×</button>
+                </div>
+            `).join('');
+        }
+
+        function removeFile(index) {
+            const fileName = uploadedFiles[index].name;
+            uploadedFiles.splice(index, 1);
+            excelDataMap.delete(fileName); // 清除缓存数据
+            updateFileList();
+        }
+
+        // 搜索按钮点击事件
+        searchBtn.addEventListener('click', performSearch);
+
+        keywordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+
+        async function readExcelFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        resolve(workbook);
+                    } catch (error) {
+                        reject(error);
+                    }
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        async function performSearch() {
+            const keyword = keywordInput.value.trim();
+
+            if (!keyword) {
+                alert('请输入搜索关键词！');
+                return;
+            }
+
+            if (uploadedFiles.length === 0) {
+                alert('请先上传Excel文件！');
+                return;
+            }
+
+            loading.classList.add('active');
+            searchResults = [];
+
+            try {
+                for (const file of uploadedFiles) {
+                    let workbook;
+
+                    // 检查是否有缓存
+                    if (excelDataMap.has(file.name)) {
+                        workbook = excelDataMap.get(file.name);
+                    } else {
+                        workbook = await readExcelFile(file);
+                        excelDataMap.set(file.name, workbook);
+                    }
+
+                    // 遍历所有工作表
+                    for (const sheetName of workbook.SheetNames) {
+                        const worksheet = workbook.Sheets[sheetName];
+                        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                        if (jsonData.length === 0) continue;
+
+                        // 获取表头（第一行）
+                        const headers = jsonData[0].map((h, i) => h || `列${i + 1}`);
+
+                        // 遍历数据行（从第2行开始）
+                        for (let rowIndex = 1; rowIndex < jsonData.length; rowIndex++) {
+                            const row = jsonData[rowIndex];
+                            if (!row || row.length === 0) continue;
+
+                            // 检查该行是否包含关键词
+                            const rowStr = row.map(cell => String(cell || '')).join(' ');
+                            if (rowStr.includes(keyword)) {
+                                // 构建行对象
+                                const rowObj = { _rowIndex: rowIndex + 1 };
+                                headers.forEach((header, colIndex) => {
+                                    rowObj[header] = row[colIndex] || '';
+                                });
+                                rowObj._fileName = file.name;
+                                rowObj._sheetName = sheetName;
+
+                                searchResults.push(rowObj);
+                            }
+                        }
+                    }
+                }
+
+                displayResults(keyword);
+            } catch (error) {
+                console.error('处理文件时出错:', error);
+                alert('处理文件时出错：' + error.message);
+            } finally {
+                loading.classList.remove('active');
+            }
+        }
+
+        function displayResults(keyword) {
+            if (searchResults.length === 0) {
+                results.innerHTML = `
+                    <div class="no-results">
+                        <div class="no-results-icon">🔍</div>
+                        <p style="font-size: 1.2em;">未找到包含 "${keyword}" 的结果</p>
+                        <p style="color: #999; margin-top: 10px;">请尝试其他关键词</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // 获取所有唯一的列名
+            const allColumns = new Set();
+            searchResults.forEach(row => {
+                Object.keys(row).forEach(key => {
+                    if (!key.startsWith('_')) {
+                        allColumns.add(key);
+                    }
+                });
+            });
+            const columns = Array.from(allColumns);
+
+            // 生成表头
+            const headerRow = columns.map(col =>
+                `<th title="${col}">${col}</th>`
+            ).join('');
+
+            // 生成数据行
+            const dataRows = searchResults.map((row, index) => {
+                const cells = columns.map(col => {
+                    const value = row[col] || '';
+                    // 高亮关键词
+                    const highlighted = highlightKeyword(String(value), keyword);
+                    return `<td title="${value}">${highlighted}</td>`;
+                }).join('');
+
+                const sourceInfo = `<span style="color: #667eea; font-size: 0.85em;">${row._fileName}</span>`;
+
+                return `<tr>
+                    <td>${index + 1}</td>
+                    <td>${sourceInfo}</td>
+                    ${cells}
+                </tr>`;
+            }).join('');
+
+            results.innerHTML = `
+                <div class="stats">
+                    <div class="stat-item">
+                        共找到 <strong>${searchResults.length}</strong> 条结果
+                    </div>
+                    <div class="stat-item">
+                        搜索关键词: <strong>"${keyword}"</strong>
+                    </div>
+                    <div class="stat-item">
+                        涉及文件: <strong>${new Set(searchResults.map(r => r._fileName)).size}</strong> 个
+                    </div>
+                </div>
+                <div class="actions">
+                    <button class="btn btn-success" onclick="exportToExcel()">📥 导出为Excel</button>
+                    <button class="btn btn-primary" onclick="clearResults()">🗑️ 清空结果</button>
+                </div>
+                <div class="results-table-wrapper">
+                    <table class="results-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 60px;">序号</th>
+                                <th style="width: 150px;">文件来源</th>
+                                ${headerRow}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${dataRows}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function highlightKeyword(text, keyword) {
+            if (!keyword || !text) return text;
+            const regex = new RegExp(`(${keyword})`, 'gi');
+            return text.replace(regex, '<span class="highlight">$1</span>');
+        }
+
+        function exportToExcel() {
+            if (searchResults.length === 0) {
+                alert('没有可导出的数据！');
+                return;
+            }
+
+            // 获取所有列名（排除内部使用的列）
+            const allColumns = new Set();
+            searchResults.forEach(row => {
+                Object.keys(row).forEach(key => {
+                    if (!key.startsWith('_')) {
+                        allColumns.add(key);
+                    }
+                });
+            });
+            const columns = Array.from(allColumns);
+
+            // 准备导出数据
+            const exportData = searchResults.map(row => {
+                const obj = { 序号: 0, 文件来源: '' };
+                columns.forEach(col => {
+                    obj[col] = row[col] || '';
+                });
+                return obj;
+            });
+
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '搜索结果');
+
+            // 自动调整列宽
+            const wscols = columns.map(col => ({
+                wch: Math.min(Math.max(col.length, 10), 50)
+            }));
+            wscols.unshift({ wch: 8 }); // 序号列
+            ws['!cols'] = wscols;
+
+            const fileName = `搜索结果_${new Date().toLocaleDateString().replace(/\//g, '-')}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+        }
+
+        function clearResults() {
+            searchResults = [];
+            results.innerHTML = `
+                <div class="no-results">
+                    <div class="no-results-icon">📊</div>
+                    <p style="font-size: 1.2em;">上传Excel文件并输入关键词后，将在这里显示搜索结果</p>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
